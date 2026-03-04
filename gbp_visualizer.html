@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GBP Fast-Loop Data Extractor — Live Visualization</title>
+  <meta name="description" content="Geospatial Local SEO Data Extraction Agent — Interactive Map & Chart Dashboard" />
+
+  <!-- Leaflet.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-primary: #0a0f1e;
+      --bg-card: #111827;
+      --bg-card-alt: #1a2035;
+      --border: #1e2d45;
+      --text-primary: #e8f0fe;
+      --text-secondary: #8fa8c8;
+      --google-blue: #4285F4;
+      --google-green: #34A853;
+      --google-yellow: #FBBC04;
+      --google-red: #EA4335;
+      --accent-teal: #00bcd4;
+      --accent-purple: #7c4dff;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      background: linear-gradient(135deg, #0d1b3e 0%, #111827 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .header-icon {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--google-blue), var(--accent-teal));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .header-title { font-size: 18px; font-weight: 700; color: var(--text-primary); }
+    .header-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .header-meta {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    }
+    .badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .badge-blue { background: rgba(66,133,244,0.15); color: var(--google-blue); border: 1px solid rgba(66,133,244,0.3); }
+    .badge-green { background: rgba(52,168,83,0.15); color: var(--google-green); border: 1px solid rgba(52,168,83,0.3); }
+    .badge-yellow { background: rgba(251,188,4,0.12); color: var(--google-yellow); border: 1px solid rgba(251,188,4,0.25); }
+    .badge-red { background: rgba(234,67,53,0.15); color: var(--google-red); border: 1px solid rgba(234,67,53,0.3); }
+    .badge-teal { background: rgba(0,188,212,0.12); color: var(--accent-teal); border: 1px solid rgba(0,188,212,0.25); }
+    .badge-purple { background: rgba(124,77,255,0.12); color: var(--accent-purple); border: 1px solid rgba(124,77,255,0.25); }
+
+    /* ─── JSON LOADER PANEL ─── */
+    .loader-bar {
+      background: var(--bg-card-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .loader-bar label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+    .loader-bar textarea {
+      flex: 1;
+      min-width: 200px;
+      height: 36px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: monospace;
+      font-size: 11px;
+      padding: 8px 12px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .loader-bar textarea:focus { border-color: var(--google-blue); }
+    .btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: var(--google-blue); color: #fff; }
+    .btn-primary:hover { background: #3367d6; transform: translateY(-1px); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--google-blue); color: var(--text-primary); }
+
+    /* ─── STAT STRIP ─── */
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .stat-item {
+      background: var(--bg-card);
+      padding: 16px 24px;
+      text-align: center;
+    }
+    .stat-value { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+    .stat-label { font-size: 11px; color: var(--text-secondary); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ─── MAIN GRID ─── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 20px;
+      padding: 20px 32px;
+    }
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+      header, .loader-bar { padding: 16px 20px; }
+      .main-grid { padding: 16px 20px; }
+    }
+
+    /* ─── CARDS ─── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card-alt);
+    }
+    .card-icon { font-size: 16px; }
+    .card-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .card-subtitle { font-size: 11px; color: var(--text-secondary); margin-left: auto; }
+    .card-body { padding: 16px; }
+
+    /* ─── MAP ─── */
+    #map {
+      height: 420px;
+      width: 100%;
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+    /* Leaflet dark overrides */
+    .leaflet-popup-content-wrapper {
+      background: var(--bg-card) !important;
+      color: var(--text-primary) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 10px !important;
+      box-shadow: var(--shadow) !important;
+    }
+    .leaflet-popup-tip { background: var(--bg-card) !important; }
+    .popup-name { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .popup-row { font-size: 11px; color: var(--text-secondary); margin: 3px 0; display: flex; gap: 6px; align-items: center; }
+    .popup-row a { color: var(--google-blue); text-decoration: none; }
+    .popup-row a:hover { text-decoration: underline; }
+    .popup-stars { color: var(--google-yellow); }
+
+    /* ─── CHARTS ─── */
+    .chart-wrap { position: relative; height: 180px; }
+    .chart-wrap canvas { max-height: 180px; }
+    .charts-col { display: flex; flex-direction: column; gap: 20px; }
+
+    /* ─── BOTTOM ROW ─── */
+    .bottom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20px;
+      padding: 0 32px 20px;
+    }
+    @media (max-width: 960px) {
+      .bottom-row { grid-template-columns: 1fr; padding: 0 20px 20px; }
+    }
+
+    /* ─── SIGNALS ─── */
+    .pill-group { display: flex; flex-wrap: wrap; gap: 7px; padding: 14px 16px; }
+    .pill {
+      padding: 4px 11px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    /* ─── EXEC LOG ─── */
+    .log-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .log-table th {
+      text-align: left;
+      padding: 8px 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-table td { padding: 8px 12px; border-bottom: 1px solid rgba(30,45,69,0.5); }
+    .log-table tr:last-child td { border-bottom: none; }
+    .status-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot-success { background: var(--google-green); }
+    .dot-degraded { background: var(--google-yellow); }
+    .dot-skipped { background: var(--google-red); }
+
+    /* ─── BUSINESS TABLE ─── */
+    .biz-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .biz-table th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .biz-table td { padding: 9px 10px; border-bottom: 1px solid rgba(30,45,69,0.5); vertical-align: top; }
+    .biz-table tr:last-child td { border-bottom: none; }
+    .rank-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 6px;
+      font-weight: 700; font-size: 11px;
+    }
+
+    .error-msg { color: var(--google-red); font-size: 12px; padding: 12px 16px; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-brand">
+    <div class="header-icon">📍</div>
+    <div>
+      <div class="header-title">GBP Fast-Loop Data Extractor</div>
+      <div class="header-sub">Geospatial Local SEO · Visualization Dashboard</div>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span class="badge badge-blue" id="badge-version">v3.0</span>
+    <span class="badge badge-green" id="badge-status">Live Demo</span>
+    <span class="badge badge-teal" id="badge-ts">—</span>
+  </div>
+</header>
+
+<!-- JSON LOADER BAR -->
+<div class="loader-bar">
+  <label>📋 Paste AI Studio JSON output:</label>
+  <textarea id="json-input" placeholder='{"extraction_metadata": {...}, "business_profiles": [...], ...}'></textarea>
+  <button class="btn btn-primary" onclick="loadJSON()">Load →</button>
+  <button class="btn btn-ghost" onclick="loadDemo()">Load Demo</button>
+</div>
+
+<!-- STAT STRIP -->
+<div class="stat-strip" id="stat-strip">
+  <div class="stat-item"><div class="stat-value" id="stat-city">—</div><div class="stat-label">City</div></div>
+  <div class="stat-item"><div class="stat-value" id="stat-radius">—</div><div class="stat-label">Radius</div></div>
+  <div class="stat-item"><div class="stat-value" id="stat-count">—</div><div class="stat-label">Competitors</div></div>
+  <div class="stat-item"><div class="stat-value" id="stat-top-rating">—</div><div class="stat-label">Top Rating</div></div>
+  <div class="stat-item"><div class="stat-value" id="stat-top-reviews">—</div><div class="stat-label">Top Reviews</div></div>
+  <div class="stat-item"><div class="stat-value" id="stat-velocity">—</div><div class="stat-label">Best 30d Velocity</div></div>
+</div>
+
+<!-- MAIN GRID: Map + Charts -->
+<div class="main-grid">
+
+  <!-- MAP CARD -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-icon">🗺️</span>
+      <span class="card-title">Competitor Map</span>
+      <span class="card-subtitle" id="map-subtitle">—</span>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <!-- CHARTS COLUMN -->
+  <div class="charts-col">
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon">⭐</span>
+        <span class="card-title">Rating vs Review Volume</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="chart-rating"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon">📈</span>
+        <span class="card-title">Review Velocity (30d / 90d)</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="chart-velocity"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon">📡</span>
+        <span class="card-title">Proximity vs Rating (Bubble = Reviews)</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="chart-scatter"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- BOTTOM ROW: Business Table + Signals + Exec Log -->
+<div class="bottom-row">
+
+  <!-- BUSINESS PROFILES TABLE -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-icon">🏢</span>
+      <span class="card-title">Business Profiles</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="biz-table">
+        <thead><tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Rating</th>
+          <th>Reviews</th>
+          <th>Distance</th>
+          <th>Status</th>
+        </tr></thead>
+        <tbody id="biz-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SIGNALS PANEL -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-icon">🔍</span>
+      <span class="card-title">Localized Signals</span>
+    </div>
+    <div style="padding:10px 16px 4px; font-size:10px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);">Service Terms</div>
+    <div class="pill-group" id="pills-service"></div>
+    <div style="padding:4px 16px 4px; font-size:10px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);">Geo Modifiers</div>
+    <div class="pill-group" id="pills-geo"></div>
+  </div>
+
+  <!-- EXECUTION LOG -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-icon">📋</span>
+      <span class="card-title">Execution Log</span>
+    </div>
+    <table class="log-table">
+      <thead><tr>
+        <th>Step</th>
+        <th>Status</th>
+        <th>Attempts</th>
+        <th>Notes</th>
+      </tr></thead>
+      <tbody id="log-tbody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// DUMMY DATA (from GBP Fast-Loop Extractor)
+// ══════════════════════════════════════════
+const DEMO_JSON = {
+  "extraction_metadata": {
+    "tool_version": "GBP-FLD-v3.0",
+    "timestamp_utc": "2026-03-04T08:34:00Z",
+    "query": {
+      "service_category": "plumber",
+      "city": "Roseville",
+      "state": "CA",
+      "county": null,
+      "country": "US",
+      "search_radius_miles": 10,
+      "search_radius_meters": 16093,
+      "search_centroid": { "lat": 38.752124, "lng": -121.288010 },
+      "centroid_source": "geocoded_city_center"
+    }
+  },
+  "business_profiles": [
+    {
+      "place_id": "ChIJd8BlQ2BZwokRs5B8UjS7ZeE",
+      "business_name": "Roseville Plumbing Co.",
+      "primary_category": "plumber",
+      "secondary_categories": ["drain_cleaning_service", "water_heater_repair_service"],
+      "formatted_address": "1204 Douglas Blvd, Roseville, CA 95678, USA",
+      "coordinates": { "lat": 38.756201, "lng": -121.302455 },
+      "phone": "(916) 782-4400",
+      "website": "https://www.rosevilleplumbing.com",
+      "avg_rating": 4.8, "total_reviews": 312,
+      "business_status": "OPERATIONAL",
+      "google_maps_url": "https://maps.google.com/?cid=12345678901234567",
+      "review_velocity": { "reviews_last_30d": 14, "reviews_last_90d": 38, "avg_monthly_reviews": 10.4 },
+      "ranking_position": 1, "distance_from_centroid_miles": 0.97, "cluster_detected": false
+    },
+    {
+      "place_id": "ChIJa9PlA3CZwokRs5B8Uj41ZeQ",
+      "business_name": "Priority Plumbing & Drain",
+      "primary_category": "plumber",
+      "secondary_categories": ["septic_service", "pipe_repair_service"],
+      "formatted_address": "3785 Foothills Blvd Ste 3, Roseville, CA 95747, USA",
+      "coordinates": { "lat": 38.771089, "lng": -121.319876 },
+      "phone": "(916) 624-1800",
+      "website": "https://www.priorityplumbingca.com",
+      "avg_rating": 4.6, "total_reviews": 201,
+      "business_status": "OPERATIONAL",
+      "google_maps_url": "https://maps.google.com/?cid=98765432109876543",
+      "review_velocity": { "reviews_last_30d": 7, "reviews_last_90d": 21, "avg_monthly_reviews": 6.7 },
+      "ranking_position": 2, "distance_from_centroid_miles": 2.41, "cluster_detected": false
+    },
+    {
+      "place_id": "ChIJb8RtK4FZwokRs5B8Uj55ZeR",
+      "business_name": "All Star Plumbing Roseville",
+      "primary_category": "plumber",
+      "secondary_categories": ["water_supply_service"],
+      "formatted_address": "701 Pleasant Grove Blvd, Roseville, CA 95678, USA",
+      "coordinates": { "lat": 38.748833, "lng": -121.298120 },
+      "phone": "(916) 771-9700",
+      "website": null,
+      "avg_rating": 4.3, "total_reviews": 87,
+      "business_status": "OPERATIONAL",
+      "google_maps_url": "https://maps.google.com/?cid=11223344556677889",
+      "review_velocity": { "reviews_last_30d": 2, "reviews_last_90d": 9, "avg_monthly_reviews": 2.9 },
+      "ranking_position": 3, "distance_from_centroid_miles": 0.61, "cluster_detected": false
+    }
+  ],
+  "localized_signals": {
+    "common_service_terms": ["drain cleaning","water heater","leak repair","emergency plumber","sewer line","same day service","licensed plumber","pipe burst","toilet repair","free estimate"],
+    "geo_modifiers": ["Roseville","Rocklin","Granite Bay","95678","95747","Foothills Blvd","Douglas Blvd","Pleasant Grove"]
+  },
+  "execution_log": [
+    { "step": "geocode_centroid", "status": "success", "attempts": 1, "last_error": null, "businesses_skipped": 0, "validation_corrections": [] },
+    { "step": "nearby_search", "status": "success", "attempts": 1, "last_error": null, "businesses_skipped": 0, "validation_corrections": [] },
+    { "step": "place_details_loop", "status": "success", "attempts": 1, "last_error": null, "businesses_skipped": 0, "validation_corrections": ["All Star Plumbing: websiteUri null"] },
+    { "step": "review_velocity_compute", "status": "success", "attempts": 1, "last_error": null, "businesses_skipped": 0, "validation_corrections": [] },
+    { "step": "localized_signals_extract", "status": "success", "attempts": 1, "last_error": null, "businesses_skipped": 0, "validation_corrections": [] }
+  ],
+  "visualization_simulation": {
+    "map_config": {
+      "center": { "lat": 38.752124, "lng": -121.288010 },
+      "zoom_level": 11,
+      "radius_circle": { "radius_meters": 16093, "stroke_color": "#4285F4", "fill_opacity": 0.08 },
+      "markers": [
+        { "place_id": "ChIJd8BlQ2BZwokRs5B8UjS7ZeE", "lat": 38.756201, "lng": -121.302455, "label": "Roseville Plumbing Co.", "color": "#34A853", "tooltip": "Roseville Plumbing Co. | ★4.8 | 312 reviews" },
+        { "place_id": "ChIJa9PlA3CZwokRs5B8Uj41ZeQ", "lat": 38.771089, "lng": -121.319876, "label": "Priority Plumbing & Drain", "color": "#FBBC04", "tooltip": "Priority Plumbing & Drain | ★4.6 | 201 reviews" },
+        { "place_id": "ChIJb8RtK4FZwokRs5B8Uj55ZeR", "lat": 38.748833, "lng": -121.298120, "label": "All Star Plumbing Roseville", "color": "#EA4335", "tooltip": "All Star Plumbing Roseville | ★4.3 | 87 reviews" }
+      ]
+    }
+  },
+  "errors": []
+};
+
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+let map = null;
+let ratingChart = null, velocityChart = null, scatterChart = null;
+const RANK_COLORS = ['#34A853', '#FBBC04', '#EA4335', '#8ab4f8', '#f28b82'];
+
+// ══════════════════════════════════════════
+// LOAD & SAVE
+// ══════════════════════════════════════════
+function loadJSON() {
+  const raw = document.getElementById('json-input').value.trim();
+  if (!raw) { alert('Please paste JSON first.'); return; }
+  try {
+    const data = JSON.parse(raw);
+    sessionStorage.setItem('gbp_output', raw);
+    render(data);
+  } catch(e) {
+    alert('Invalid JSON: ' + e.message);
+  }
+}
+
+function loadDemo() {
+  sessionStorage.setItem('gbp_output', JSON.stringify(DEMO_JSON));
+  render(DEMO_JSON);
+}
+
+// ══════════════════════════════════════════
+// MAIN RENDER
+// ══════════════════════════════════════════
+function render(data) {
+  const q = data.extraction_metadata?.query || {};
+  const profiles = data.business_profiles || [];
+  const signals = data.localized_signals || {};
+  const log = data.execution_log || [];
+  const vis = data.visualization_simulation || {};
+  const mapCfg = vis.map_config || {};
+
+  // Header badges
+  document.getElementById('badge-version').textContent = data.extraction_metadata?.tool_version || 'v3.0';
+  document.getElementById('badge-ts').textContent = (data.extraction_metadata?.timestamp_utc || '').replace('T',' ').replace('Z',' UTC');
+
+  // Stats
+  document.getElementById('stat-city').textContent = `${q.city || '—'}, ${q.state || ''}`;
+  document.getElementById('stat-radius').textContent = q.search_radius_miles ? `${q.search_radius_miles} mi` : '—';
+  document.getElementById('stat-count').textContent = profiles.length;
+  const top = profiles[0];
+  document.getElementById('stat-top-rating').textContent = top ? `★${top.avg_rating}` : '—';
+  document.getElementById('stat-top-reviews').textContent = top ? top.total_reviews.toLocaleString() : '—';
+  const maxVel = Math.max(...profiles.map(p => p.review_velocity?.reviews_last_30d || 0));
+  document.getElementById('stat-velocity').textContent = maxVel > 0 ? `+${maxVel}` : '—';
+  document.getElementById('map-subtitle').textContent = q.service_category ? `${q.service_category} · ${q.city}, ${q.state}` : '—';
+
+  // MAP
+  renderMap(mapCfg, profiles, q);
+
+  // CHARTS
+  renderRatingChart(profiles);
+  renderVelocityChart(profiles);
+  renderScatterChart(profiles);
+
+  // BUSINESS TABLE
+  renderBizTable(profiles);
+
+  // SIGNALS
+  renderSignals(signals);
+
+  // EXEC LOG
+  renderLog(log);
+}
+
+// ══════════════════════════════════════════
+// MAP
+// ══════════════════════════════════════════
+function renderMap(mapCfg, profiles, q) {
+  const center = mapCfg.center || { lat: 0, lng: 0 };
+  const zoom = mapCfg.zoom_level || 12;
+  const rc = mapCfg.radius_circle || {};
+
+  if (!map) {
+    map = L.map('map', { center: [center.lat, center.lng], zoom: zoom });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap © CartoDB',
+      subdomains: 'abcd', maxZoom: 19
+    }).addTo(map);
+  } else {
+    map.setView([center.lat, center.lng], zoom);
+    map.eachLayer(l => { if (!(l instanceof L.TileLayer)) map.removeLayer(l); });
+  }
+
+  // Search radius circle
+  if (rc.radius_meters) {
+    L.circle([center.lat, center.lng], {
+      radius: rc.radius_meters,
+      color: rc.stroke_color || '#4285F4',
+      weight: 1.5,
+      fillColor: rc.stroke_color || '#4285F4',
+      fillOpacity: rc.fill_opacity || 0.08
+    }).addTo(map);
+  }
+
+  // City center crosshair
+  L.circleMarker([center.lat, center.lng], {
+    radius: 7, color: '#4285F4', fillColor: '#4285F4',
+    fillOpacity: 1, weight: 2
+  }).bindPopup(`<div class="popup-name">📍 City Center</div><div class="popup-row">${q.city}, ${q.state}</div>`).addTo(map);
+
+  // Business markers
+  const markers = mapCfg.markers || [];
+  markers.forEach((m, i) => {
+    const profile = profiles.find(p => p.place_id === m.place_id) || {};
+    const color = m.color || RANK_COLORS[i] || '#8ab4f8';
+
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:32px;height:32px;border-radius:50% 50% 50% 0;
+        background:${color};transform:rotate(-45deg);
+        border:3px solid rgba(255,255,255,0.9);
+        box-shadow:0 2px 8px rgba(0,0,0,0.5);
+        display:flex;align-items:center;justify-content:center;
+      "><span style="transform:rotate(45deg);font-size:11px;font-weight:700;color:#fff;">${profile.ranking_position || (i+1)}</span></div>`,
+      iconSize: [32, 32], iconAnchor: [16, 32], popupAnchor: [0, -34]
+    });
+
+    const popup = `
+      <div class="popup-name">${m.label}</div>
+      <div class="popup-row"><span class="popup-stars">★${profile.avg_rating || '—'}</span>&nbsp;(${(profile.total_reviews||0).toLocaleString()} reviews)</div>
+      <div class="popup-row">📍 ${profile.formatted_address || '—'}</div>
+      ${profile.phone ? `<div class="popup-row">📞 ${profile.phone}</div>` : ''}
+      ${profile.website ? `<div class="popup-row">🌐 <a href="${profile.website}" target="_blank">Website →</a></div>` : ''}
+      <div class="popup-row">📏 ${profile.distance_from_centroid_miles} mi from center</div>
+      <div class="popup-row">🔄 ${profile.review_velocity?.reviews_last_30d || 0} new reviews (30d)</div>
+    `;
+    L.marker([m.lat, m.lng], { icon }).bindPopup(popup).addTo(map);
+  });
+}
+
+// ══════════════════════════════════════════
+// CHART: RATING + REVIEWS
+// ══════════════════════════════════════════
+function renderRatingChart(profiles) {
+  const ctx = document.getElementById('chart-rating').getContext('2d');
+  if (ratingChart) ratingChart.destroy();
+  const labels = profiles.map(p => shortName(p.business_name));
+  const colors = profiles.map((_, i) => RANK_COLORS[i] || '#8ab4f8');
+  ratingChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Avg Rating', data: profiles.map(p => p.avg_rating), backgroundColor: colors.map(c => c+'CC'), borderColor: colors, borderWidth: 1.5, yAxisID: 'y' },
+        { label: 'Total Reviews', data: profiles.map(p => p.total_reviews), type: 'line', borderColor: '#8ab4f8', backgroundColor: 'rgba(138,180,248,0.1)', borderWidth: 2, pointRadius: 4, pointBackgroundColor: '#8ab4f8', yAxisID: 'y1', tension: 0.3 }
+      ]
+    },
+    options: chartOptions({ y: { min: 0, max: 5, title: { display: true, text: 'Rating', color: '#8fa8c8', font:{size:10} } }, y1: { position: 'right', title: { display: true, text: 'Reviews', color: '#8fa8c8', font:{size:10} }, grid:{drawOnChartArea:false} } })
+  });
+}
+
+// ══════════════════════════════════════════
+// CHART: VELOCITY GROUPED BAR
+// ══════════════════════════════════════════
+function renderVelocityChart(profiles) {
+  const ctx = document.getElementById('chart-velocity').getContext('2d');
+  if (velocityChart) velocityChart.destroy();
+  const labels = profiles.map(p => shortName(p.business_name));
+  velocityChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Last 30 Days', data: profiles.map(p => p.review_velocity?.reviews_last_30d || 0), backgroundColor: 'rgba(52,168,83,0.7)', borderColor: '#34A853', borderWidth: 1.5 },
+        { label: 'Last 90 Days', data: profiles.map(p => p.review_velocity?.reviews_last_90d || 0), backgroundColor: 'rgba(66,133,244,0.5)', borderColor: '#4285F4', borderWidth: 1.5 }
+      ]
+    },
+    options: chartOptions()
+  });
+}
+
+// ══════════════════════════════════════════
+// CHART: PROXIMITY BUBBLE SCATTER
+// ══════════════════════════════════════════
+function renderScatterChart(profiles) {
+  const ctx = document.getElementById('chart-scatter').getContext('2d');
+  if (scatterChart) scatterChart.destroy();
+  const bubbleData = profiles.map((p, i) => ({
+    x: p.distance_from_centroid_miles,
+    y: p.avg_rating,
+    r: Math.max(6, Math.sqrt(p.total_reviews) * 1.2),
+    label: shortName(p.business_name)
+  }));
+  scatterChart = new Chart(ctx, {
+    type: 'bubble',
+    data: {
+      datasets: profiles.map((p, i) => ({
+        label: shortName(p.business_name),
+        data: [bubbleData[i]],
+        backgroundColor: (RANK_COLORS[i] || '#8ab4f8') + '99',
+        borderColor: RANK_COLORS[i] || '#8ab4f8',
+        borderWidth: 1.5
+      }))
+    },
+    options: {
+      ...chartOptions({ x: { title: { display: true, text: 'Distance from Center (miles)', color: '#8fa8c8', font:{size:10} } }, y: { min: 0, max: 5, title: { display: true, text: 'Rating', color: '#8fa8c8', font:{size:10} } } }),
+      plugins: {
+        ...chartOptions().plugins,
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ★${ctx.raw.y} · ${ctx.raw.x}mi` } }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+// BUSINESS TABLE
+// ══════════════════════════════════════════
+function renderBizTable(profiles) {
+  const tbody = document.getElementById('biz-tbody');
+  tbody.innerHTML = profiles.map((p, i) => {
+    const color = RANK_COLORS[i] || '#8ab4f8';
+    return `<tr>
+      <td><span class="rank-badge" style="background:${color}22;color:${color}">${p.ranking_position}</span></td>
+      <td>
+        <div style="font-weight:600;font-size:12px">${p.business_name}</div>
+        <div style="color:var(--text-secondary);font-size:10px;margin-top:2px">${p.primary_category}</div>
+      </td>
+      <td style="color:var(--google-yellow)">★${p.avg_rating}</td>
+      <td>${p.total_reviews.toLocaleString()}</td>
+      <td>${p.distance_from_centroid_miles} mi</td>
+      <td><span class="badge badge-green" style="font-size:9px">${p.business_status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// SIGNALS
+// ══════════════════════════════════════════
+function renderSignals(signals) {
+  const service = document.getElementById('pills-service');
+  const geo = document.getElementById('pills-geo');
+  service.innerHTML = (signals.common_service_terms || []).map(t =>
+    `<span class="pill badge-teal">${t}</span>`).join('');
+  geo.innerHTML = (signals.geo_modifiers || []).map(t =>
+    `<span class="pill badge-purple">${t}</span>`).join('');
+}
+
+// ══════════════════════════════════════════
+// EXECUTION LOG
+// ══════════════════════════════════════════
+function renderLog(log) {
+  const tbody = document.getElementById('log-tbody');
+  tbody.innerHTML = log.map(entry => {
+    const dotClass = entry.status === 'success' ? 'dot-success' : entry.status === 'degraded' ? 'dot-degraded' : 'dot-skipped';
+    const notes = [
+      ...(entry.last_error ? [`⚠ ${entry.last_error}`] : []),
+      ...(entry.validation_corrections || []),
+      entry.businesses_skipped > 0 ? `${entry.businesses_skipped} skipped` : ''
+    ].filter(Boolean).join('; ') || '—';
+    return `<tr>
+      <td style="font-family:monospace;color:var(--accent-teal)">${entry.step}</td>
+      <td><span class="status-dot ${dotClass}"></span>${entry.status}</td>
+      <td style="text-align:center">${entry.attempts}</td>
+      <td style="color:var(--text-secondary);font-size:10px">${notes}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════
+function shortName(name) {
+  return name.length > 18 ? name.substring(0, 16) + '…' : name;
+}
+
+function chartOptions(scales = {}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#8fa8c8', font: { size: 11 }, boxWidth: 12 } }
+    },
+    scales: {
+      x: { ticks: { color: '#8fa8c8', font: { size: 10 } }, grid: { color: 'rgba(30,45,69,0.6)' }, ...scales.x },
+      y: { ticks: { color: '#8fa8c8', font: { size: 10 } }, grid: { color: 'rgba(30,45,69,0.6)' }, ...scales.y },
+      ...(scales.y1 ? { y1: { ticks: { color: '#8fa8c8', font:{size:10} }, grid:{color:'rgba(30,45,69,0.3)'}, ...scales.y1 } } : {})
+    }
+  };
+}
+
+// ══════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = sessionStorage.getItem('gbp_output');
+  if (saved) {
+    try { render(JSON.parse(saved)); return; } catch(e) {}
+  }
+  loadDemo(); // Auto-load demo if nothing in session
+});
+</script>
+</body>
+</html>
