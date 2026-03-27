@@ -1,6 +1,7 @@
-# GBP Fast-Loop Data Extractor — Visualization Dashboard
+# Geospatial Local SEO Data Extractor
+**Localized Search Intelligence & Fast-Loop Visualization Engine (v3.0)**
 
-> **Geospatial Local SEO Data Extraction Agent** · Built with Google AI Studio + Google Maps Platform
+This tool automates the extraction of local SEO performance data from Google Business Profiles (GBP) using the Google Maps Platform APIs, formats it as a standardized JSON output, and visualizes it as an interactive dashboard. Built with Google AI Studio + Google Maps Platform
 
 ---
 
