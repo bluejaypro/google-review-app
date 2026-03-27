@@ -228,15 +228,21 @@ async function getPlaceDetails(placeId, errorAcc) {
 function extractSignals(profiles) {
     const termFreq = {};
     const geoTerms = new Set();
+    const noiseWords = new Set(['and', 'the', 'for', 'with', 'from', 'that', 'this', 'llc', 'inc', 'co', 'company', 'services', 'service', 'corp', 'corporation', 'partnership', 'limited', 'plumbing', 'plumber', 'heating', 'cooling', 'hvac', 'drain', 'sewer', 'water', 'repair', 'emergency', 'fast', 'local', 'best', 'top', 'rated', 'licensed', 'of', 'by', 'at', 'on', 'in', 'near', 'around']);
 
     profiles.forEach(p => {
-        // Mine business names
+        // Mine business names for unique terms
         const words = (p.business_name || '').toLowerCase().split(/[\s,&-]+/);
-        words.forEach(w => { if (w.length > 3) termFreq[w] = (termFreq[w] || 0) + 1; });
+        words.forEach(w => {
+            if (w.length > 3 && !noiseWords.has(w)) {
+                termFreq[w] = (termFreq[w] || 0) + 1;
+            }
+        });
 
-        // Mine secondary categories
-        (p.secondary_categories || []).forEach(cat => {
-            const term = cat.replace(/_/g, ' ');
+        // Mine primary/secondary categories
+        const cats = [p.primary_category, ...(p.secondary_categories || [])].filter(Boolean);
+        cats.forEach(cat => {
+            const term = cat.replace(/_/g, ' ').toLowerCase();
             termFreq[term] = (termFreq[term] || 0) + 1;
         });
 
@@ -244,26 +250,25 @@ function extractSignals(profiles) {
         const addrParts = (p.formatted_address || '').split(',');
         addrParts.forEach(part => {
             const trimmed = part.trim();
-            if (trimmed && !/^\d{5}(-\d{4})?$/.test(trimmed) && trimmed !== p.formatted_address) {
+            // Skip zip codes and "USA"
+            if (trimmed && !/^\d{5}(-\d{4})?$/.test(trimmed) && !trimmed.includes('USA')) {
                 geoTerms.add(trimmed);
             }
-            // Extract zip codes
-            const zip = trimmed.match(/\b\d{5}\b/);
-            if (zip) geoTerms.add(zip[0]);
+            // Extract zip codes separately
+            const zipMatch = trimmed.match(/\b\d{5}\b/);
+            if (zipMatch) geoTerms.add(zipMatch[0]);
         });
     });
 
-    // Top 10 service terms (exclude noise words)
-    const noiseWords = new Set(['and', 'the', 'for', 'with', 'from', 'that', 'this', 'llc', 'inc', 'co', 'company', 'services', 'service']);
+    // Sort terms by frequency
     const serviceTerms = Object.entries(termFreq)
-        .filter(([w]) => !noiseWords.has(w))
         .sort(([, a], [, b]) => b - a)
-        .slice(0, 10)
+        .slice(0, 12)
         .map(([w]) => w);
 
     return {
         common_service_terms: serviceTerms,
-        geo_modifiers: [...geoTerms].slice(0, 10)
+        geo_modifiers: Array.from(geoTerms).slice(0, 12)
     };
 }
 

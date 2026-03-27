@@ -973,7 +973,6 @@
           subdomains: 'abcd', maxZoom: 19
         }).addTo(map);
       } else {
-        map.setView([center.lat, center.lng], zoom);
         map.eachLayer(l => { if (!(l instanceof L.TileLayer)) map.removeLayer(l); });
       }
 
@@ -984,7 +983,7 @@
           color: rc.stroke_color || '#4285F4',
           weight: 1.5,
           fillColor: rc.stroke_color || '#4285F4',
-          fillOpacity: rc.fill_opacity || 0.08
+          fillOpacity: 0.08
         }).addTo(map);
       }
 
@@ -996,6 +995,8 @@
 
       // Business markers
       const markers = mapCfg.markers || [];
+      const markerGroup = L.featureGroup();
+
       markers.forEach((m, i) => {
         const profile = profiles.find(p => p.place_id === m.place_id) || {};
         const color = m.color || RANK_COLORS[i] || '#8ab4f8';
@@ -1021,8 +1022,17 @@
       <div class="popup-row">📏 ${profile.distance_from_centroid_miles} mi from center</div>
       <div class="popup-row">🔄 ${profile.review_velocity?.reviews_last_30d || 0} new reviews (30d)</div>
     `;
-        L.marker([m.lat, m.lng], { icon }).bindPopup(popup).addTo(map);
+        const marker = L.marker([m.lat, m.lng], { icon }).bindPopup(popup);
+        marker.addTo(map);
+        markerGroup.addLayer(marker);
       });
+
+      // Auto-fit if we have markers
+      if (markers.length > 0) {
+        map.fitBounds(markerGroup.getBounds(), { padding: [40, 40], maxZoom: 15 });
+      } else {
+        map.setView([center.lat, center.lng], zoom);
+      }
     }
 
     // ══════════════════════════════════════════
